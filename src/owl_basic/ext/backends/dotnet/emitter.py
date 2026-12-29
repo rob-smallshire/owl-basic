@@ -975,10 +975,10 @@ class _MethodEmitter:
         last = block.statements[-1] if block.statements else None
         if last is not None and type(last).__name__ in _BRANCHING_STATEMENTS:
             return  # the statement emitted its own control transfer
-        if last is not None and type(last).__name__ == "OnError":
-            # ON ERROR has two successors: the following statement (normal flow)
-            # and its handler (reached only via the error dispatch). Fall through
-            # to the normal one -- never to the handler.
+        if last is not None and type(last).__name__ in ("OnError", "OnProc"):
+            # Normal execution continues after ON ERROR or a successful ON PROC.
+            # The handler or ELSE is reached only by an explicit transfer, even
+            # when it happens to be the next block in the method.
             following = findFollowingStatement(last)
             normal_block = getattr(following, "block", None)
             if normal_block is None:

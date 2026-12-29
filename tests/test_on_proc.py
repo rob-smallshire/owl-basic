@@ -58,3 +58,11 @@ def test_on_proc_passes_arguments(compile_and_run):
         [(10, " ON 2 PROCshow(11),PROCshow(22)"), (20, " END"),
          (100, " DEFPROCshow(n%)"), (110, " PRINT n%"), (120, " ENDPROC")]))
     assert out.split() == ["22"]
+
+
+@requires_dotnet_toolchain
+def test_on_proc_in_range_skips_else_after_returning(compile_and_run):
+    out = compile_and_run(_analyse(
+        [(10, ' ON 1 PROCa,PROCb ELSE PRINT "none"'), (20, ' PRINT "after"'),
+         (30, " END")] + _PROCS))
+    assert out.split() == ["a", "after"]

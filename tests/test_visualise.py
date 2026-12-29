@@ -309,6 +309,8 @@ def test_callgraph_flags_unstructured_transfers():
     assert ("PROCjump", "__owl__main") in _edges_of(graph, "longjump")
     # ON Z% GOTO 210 jumps into PROCgreet's body: a computed cross-routine jump.
     assert ("PROCdispatch", "PROCgreet") in _edges_of(graph, "computed")
+    # Both routines reach the PRINT and ENDPROC at 210-220.
+    assert ("PROCdispatch", "PROCgreet") in _edges_of(graph, "entangled")
     # CALL &FFEE -> the external sink; PROCmissing is undefined -> unknown sink.
     assert ("PROCjump", "__external__") in _edges_of(graph, "external")
     assert ("PROCjump", "__unknown__") in _edges_of(graph, "call")
@@ -466,9 +468,10 @@ def test_callgraph_exposes_sphinx_spaghetti():
 
     routine_ids = {n.id for n in graph.nodes if n.kind != "sink"}
     assert "__owl__main" in routine_ids
-    # Sphinx is genuinely unstructured: cross-routine GOTOs and shared code.
     assert _edges_of(graph, "longjump")
-    assert _edges_of(graph, "entangled")
+    # On line 370 both arms of the nested IFs end in ENDPROC. A false
+    # outer IF takes the same ELSE, so PROCC cannot fall into PROCE.
+    assert ("PROCC", "PROCE") not in _edges_of(graph, "entangled")
     # Every longjump/computed edge connects two real routines (no mis-mapped
     # tags leaking a bogus target).
     for kind in ("longjump", "computed", "call"):

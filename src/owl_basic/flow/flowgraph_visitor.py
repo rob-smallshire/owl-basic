@@ -32,7 +32,7 @@ class FlowgraphForwardVisitor(Visitor):
     def visitIf(self, iff):
         """
         Connect the If to the initial statements of the true and false
-        clauses.  Process each statement in both clauses.
+        clauses. Return the first statement after ELSE to an enclosing IF.
         """
         # `following` may be None: when the IF is the last statement, a branch
         # that would fall through to "the next statement" instead runs off the
@@ -45,6 +45,10 @@ class FlowgraphForwardVisitor(Visitor):
             if following is not None:
                 connect(iff, following)
 
+        # A single-line IF skips to the next ELSE if its condition fails.
+        # The parser attaches that ELSE to the innermost IF or ON at the
+        # end of the true clause. Share its target, visiting the body once.
+        nested_else = None
         if iff.trueClause is not None:
             if isinstance(iff.trueClause, list):
                 if len(iff.trueClause) > 0:
@@ -53,14 +57,20 @@ class FlowgraphForwardVisitor(Visitor):
                     connect(iff, first_true_statement)
 
                     for statement in iff.trueClause:
-                        self.visit(statement)
+                        nested_else = self.visit(statement)
                 else:
                     connect_fall_through()
             else:
                 connect(iff, iff.trueClause)
-                self.visit(iff.trueClause)
+                nested_else = self.visit(iff.trueClause)
         else:
             connect_fall_through()
+
+        # A second ELSE after ON can be parsed as this IF's own ELSE.
+        # The first ELSE on the line still wins.
+        if nested_else is not None and nested_else.lineNum == iff.lineNum:
+            connect(iff, nested_else)
+            return nested_else
 
         if iff.falseClause is not None:
             if isinstance(iff.falseClause, list):
@@ -71,11 +81,13 @@ class FlowgraphForwardVisitor(Visitor):
 
                     for statement in iff.falseClause:
                         self.visit(statement)
+                    return first_false_statement
                 else:
                     connect_fall_through()
             else:
                 connect(iff, iff.falseClause)
                 self.visit(iff.falseClause)
+                return iff.falseClause
         else:
             connect_fall_through()
             
@@ -145,6 +157,7 @@ class FlowgraphForwardVisitor(Visitor):
                 connect(onproc, onproc.outOfRangeClause)
                 self.visit(onproc.outOfRangeClause)
         onproc.outOfRangeStatement = first_else_statement
+        return first_else_statement
 
     def visitOnGoto(self, ongoto):
         """
@@ -181,6 +194,7 @@ class FlowgraphForwardVisitor(Visitor):
 
         assert hasattr(ongoto, "targetStatements")
         assert hasattr(ongoto, "outOfRangeStatement")
+        return first_else_statement
             
     def visitCase(self, case):
         """
